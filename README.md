@@ -1,121 +1,128 @@
 # Sweety – Blood Glucose Tracker
 
-A full-stack blood glucose tracking application built with React, Node.js, Express, and PostgreSQL. Sweety allows users to securely record daily glucose readings, manage measurement history, and view reports to understand their glucose trends.
+A full-stack blood glucose tracking application built with React, Node.js, Express and PostgreSQL. Sweety helps users record, manage and monitor their daily glucose readings through dashboards, reports and trend visualizations.
+
+## Live Application
+
+- **Frontend:** https://sweety-glucose-tracker-kappa.vercel.app
+- **Backend API:** https://sweety-glucose-tracker-byn9.onrender.com
+- **GitHub Repository:** https://github.com/umaGannamani/sweety-glucose-tracker
+
+## Demo Account
+
+- **Email:** demo@sweety.com
+- **Password:** Demo@12345
+
+Use the demo account to explore the application.
 
 ## Features
 
-### Authentication
+### Authentication and Security
 - User registration and login.
-- Secure password hashing using bcrypt.
+- Password hashing using bcrypt.
 - JWT-based authentication.
-- Protected routes and user-specific data access.
+- Protected application routes.
+- User-specific reading access and data isolation.
 
 ### Glucose Reading Management
-- Add, view, edit, and delete glucose readings.
-- Four daily measurement slots:
+- Create, view, update and delete glucose readings.
+- Four daily reading slots:
   - Morning (fasting)
   - After breakfast
   - After lunch
   - After dinner
 - Glucose value validation: integer between 40 and 600 mg/dL.
-- Maximum of four readings per day.
+- Maximum four readings per user per day.
 - One reading per time slot per day.
-- Future dates are not allowed.
+- Future-date validation.
+- Server-side pagination.
+- Filter readings by date range and time slot.
 
 ### Dashboard
 - Highest glucose reading.
 - Lowest glucose reading.
 - Daily average.
-- Total readings recorded.
-- Glucose trend chart.
-- Today's reading summary.
+- Total daily readings.
+- Daily glucose visualization.
+- Weekly, monthly and custom glucose trend charts.
 
 ### Reports
-- Daily report with selectable date.
+- Daily glucose report.
 - Month-to-date report.
 - Previous full-month report.
-- Highest, lowest, average, and total reading statistics.
+- High, low, average and total reading statistics.
 - Daily reading details.
-
-### Profile
-- View registered user's name.
-- View email address.
-- Display account information.
+- PDF report export.
 
 ## Technology Stack
 
-| Area | Technology |
+| Layer | Technologies |
 |---|---|
-| Frontend | React, Vite |
-| Routing | React Router |
-| API Integration | Axios |
+| Frontend | React.js, Vite, React Router |
+| Styling | CSS |
 | Charts | Recharts |
-| Icons | Lucide React |
-| Backend | Node.js, Express |
-| Database | PostgreSQL |
-| Database Hosting | Neon |
-| Authentication | JWT |
-| Password Security | bcrypt |
+| Backend | Node.js, Express.js |
+| Database | PostgreSQL (Neon) |
+| Authentication | JWT, bcrypt |
+| API Integration | Axios |
 | API Testing | Postman |
-| Version Control | Git and GitHub |
+| Deployment | Vercel, Render |
+| Version Control | Git, GitHub |
 
 ## Project Structure
 
 ```text
-sweety/
+sweety-glucose-tracker/
+│
 ├── client/
 │   ├── public/
-│   └── src/
-│       ├── components/
-│       ├── context/
-│       ├── pages/
-│       ├── services/
-│       └── styles/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── styles/
+│   ├── .env.example
+│   └── package.json
 │
 ├── server/
-│   └── src/
-│       ├── config/
-│       ├── controllers/
-│       ├── middleware/
-│       ├── routes/
-│       ├── models/
-│       ├── seed.js
-│       └── server.js
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   └── seed.js
+│   ├── .env.example
+│   └── package.json
 │
 ├── .gitignore
 └── README.md
 ```
 
-## Prerequisites
+## Local Installation and Setup
 
-Install the following before running the project:
+### Prerequisites
 
-- Node.js (v18 or later recommended)
-- npm
-- PostgreSQL database (local PostgreSQL or Neon)
+- Node.js and npm
+- PostgreSQL database
 - Git
 
-## Installation and Setup
-
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/umaGannamani/sweety-glucose-tracker.git
-
 cd sweety-glucose-tracker
 ```
 
-### 2. Backend Setup
+### 2. Configure the backend
 
 ```bash
 cd server
-
 npm install
 ```
 
-Create a `.env` file inside the `server` directory using `server/.env.example` as a reference.
-
-Configure the following environment variables:
+Create a `.env` file inside the `server` folder:
 
 ```env
 PORT=5000
@@ -124,162 +131,159 @@ JWT_SECRET=your_secure_jwt_secret
 NODE_ENV=development
 ```
 
-Replace the database URL and JWT secret with your own values.
+Configure your PostgreSQL database and execute the SQL schema to create the required tables and constraints.
 
-The PostgreSQL database must contain the required `users` and `readings` tables with their constraints.
-
-### 3. Seed Demo Data
-
-From the `server` directory, run:
+### 3. Seed demo data
 
 ```bash
 npm run seed
 ```
 
-The seed script creates or updates a demo account and inserts sample glucose readings for the current database date.
+This creates a demo user and sample glucose readings.
 
-Demo credentials:
-
-| Field | Value |
-|---|---|
-| Email | demo@sweety.com |
-| Password | Demo@12345 |
-
-**Note:** Run the seed script only against a database where you intend to create the demo account and sample readings.
-
-### 4. Start the Backend
+### 4. Start the backend
 
 ```bash
 npm run dev
 ```
 
-Backend URL:
+Backend runs at:
 
-```text
-http://localhost:5000
-```
+`http://localhost:5000`
 
-### 5. Frontend Setup
+### 5. Configure the frontend
 
 Open another terminal:
 
 ```bash
 cd client
-
 npm install
 ```
 
-Create a `.env` file inside `client` if required by your frontend API configuration.
-
-For the local backend, configure:
+Create a `.env` file inside the `client` folder:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-Start the frontend:
+### 6. Start the frontend
 
 ```bash
 npm run dev
 ```
 
-Frontend URL:
+Open the local URL displayed by Vite, usually:
 
-```text
-http://localhost:5173
-```
+`http://localhost:5173`
+
+## Environment Variables
+
+### Backend
+
+| Variable | Description |
+|---|---|
+| PORT | Backend server port |
+| DATABASE_URL | PostgreSQL connection string |
+| JWT_SECRET | Secret used to sign JWT tokens |
+| NODE_ENV | Application environment |
+
+### Frontend
+
+| Variable | Description |
+|---|---|
+| VITE_API_URL | Backend API base URL |
+
+Never commit `.env` files or expose database credentials and JWT secrets.
 
 ## API Endpoints
 
-All protected endpoints require a JWT bearer token in the Authorization header.
+All reading and report endpoints require a valid JWT token in the Authorization header.
 
 ### Authentication
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/auth/register` | Register a new user |
-| POST | `/api/auth/login` | Login user |
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Login a user |
 
 ### Glucose Readings
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/readings` | Get logged-in user's readings |
-| POST | `/api/readings` | Create a glucose reading |
+| GET | `/api/readings` | Get readings |
+| POST | `/api/readings` | Create a reading |
 | PUT | `/api/readings/:id` | Update a reading |
 | DELETE | `/api/readings/:id` | Delete a reading |
 
-### Reports
+### Reports and Trends
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/reports/daily?date=YYYY-MM-DD` | Get daily report |
-| GET | `/api/reports/month-to-date` | Get current month report |
-| GET | `/api/reports/previous-month` | Get previous full-month report |
+| GET | `/api/reports/daily?date=YYYY-MM-DD` | Daily report |
+| GET | `/api/reports/month-to-date` | Month-to-date report |
+| GET | `/api/reports/previous-month` | Previous month report |
+| GET | `/api/reports/trends?type=weekly` | Weekly trends |
+| GET | `/api/reports/trends?type=monthly&month=YYYY-MM` | Monthly trends |
+| GET | `/api/reports/trends?type=custom&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Custom date trends |
 
-### Example Authorization Header
+### Reading Filters and Pagination
+
+The readings endpoint supports query parameters:
+
+- `page` – Page number
+- `limit` – Records per page
+- `startDate` – Filter start date
+- `endDate` – Filter end date
+- `time_slot` – Filter by reading slot
+
+Example:
 
 ```text
-Authorization: Bearer YOUR_JWT_TOKEN
+GET /api/readings?page=1&limit=10
 ```
 
 ## Validation and Security
 
-- Passwords are hashed using bcrypt before storage.
-- JWT middleware protects private API endpoints.
-- Reading queries are restricted to the authenticated user's ID.
-- Database constraints prevent duplicate readings for the same user, date, and time slot.
-- Glucose values are restricted to integers between 40 and 600.
-- Future reading dates are rejected.
-- Transactions and database locking are used to protect daily reading limits during concurrent requests.
+- Passwords are hashed using bcrypt.
+- JWT middleware protects private endpoints.
+- Database queries use parameterized SQL.
+- Reading records are scoped to the authenticated user.
+- Duplicate daily time slots are prevented.
+- Daily reading limits are enforced.
+- Invalid glucose values and future dates are rejected.
+- PostgreSQL constraints provide additional data integrity.
 
 ## Testing
 
-### Backend API Testing
+API functionality and validation were manually tested using Postman, including:
 
-Use Postman to test:
+- Registration and login.
+- Reading CRUD operations.
+- Duplicate slot and daily limit validation.
+- Invalid glucose values and future-date validation.
+- Pagination and filters.
+- Daily, monthly and custom trend reports.
+- Unauthorized access rejection.
+- User-specific data access protection.
 
-- User registration and login.
-- Authentication and unauthorized requests.
-- Reading creation, retrieval, updating, and deletion.
-- Invalid glucose values and time slots.
-- Duplicate time slots.
-- Maximum four readings per day.
-- Future date validation.
-- User-specific reading access.
-- Daily, month-to-date, and previous-month reports.
+## Deployment
 
-### Frontend Code Quality
+| Component | Platform |
+|---|---|
+| React frontend | Vercel |
+| Node.js API | Render |
+| PostgreSQL database | Neon |
 
-From the `client` directory:
-
-```bash
-npm run lint
-```
+The deployed frontend communicates with the Render API using the `VITE_API_URL` environment variable.
 
 ## Assumptions and Future Improvements
 
-### Assumptions
+- Each user manages their own glucose records.
+- Each user can record up to four readings per day, one per defined time slot.
 - Glucose readings are stored in mg/dL.
-- Each user can record a maximum of four readings per day.
-- Each of the four defined time slots can have only one reading per user per day.
-- Month-to-date reports cover the first day of the current calendar month through the current database date.
-- Previous-month reports cover the complete previous calendar month.
+- Reports calculate statistics from the readings available in the selected period.
+- Future enhancements could include doctor access, reminders, notifications and additional health insights.
 
-### Future Improvements
-- Pagination and filtering for reading history.
-- Enhanced glucose trend visualizations.
-- Export reports as PDF.
-- Automated frontend and backend tests.
-- Docker-based deployment.
-- Additional healthcare professional features.
+---
 
-## Author
-
-**Uma Gannamani**
-
-GitHub: https://github.com/umaGannamani
-
-## Disclaimer
-
-Sweety is a glucose tracking application developed for the hiring assignment. It is intended for recording and viewing glucose measurements and is not a substitute for professional medical advice, diagnosis, or treatment.
+**Developed as a full-stack developer hiring assignment.**
