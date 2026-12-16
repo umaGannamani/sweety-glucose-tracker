@@ -9,13 +9,23 @@ const VALID_TIME_SLOTS = [
 ];
 
 // CREATE A BLOOD GLUCOSE READING
+
 const createReading = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
   try {
     const { reading_date, time_slot, glucose_value } = req.body;
     const userId = req.user.id;
 
     // Required field validation
-    if (!reading_date || !time_slot || glucose_value === undefined || glucose_value === null || glucose_value === "") {
+    if (
+      !reading_date ||
+      !time_slot ||
+      glucose_value === undefined ||
+      glucose_value === null ||
+      glucose_value === ""
+    ) {
       return res.status(400).json({
         success: false,
         message: "Reading date, time slot and glucose value are required.",
@@ -42,7 +52,7 @@ const createReading = async (req, res) => {
       });
     }
 
-    // Prevent future dates using today's UTC date
+    // Prevent future dates
     const today = new Date().toISOString().slice(0, 10);
 
     if (reading_date > today) {
@@ -61,15 +71,35 @@ const createReading = async (req, res) => {
     }
 
     // Validate glucose value
-    if (!Number.isInteger(glucose_value) || glucose_value < 40 || glucose_value > 600) {
+    if (
+      !Number.isInteger(glucose_value) ||
+      glucose_value < 40 ||
+      glucose_value > 600
+    ) {
       return res.status(400).json({
         success: false,
         message: "Glucose value must be an integer between 40 and 600.",
       });
     }
 
+    // Get a dedicated PostgreSQL connection
+    client = await pool.connect();
+
+    // Start transaction
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Lock this user's readings for this particular date
+    await client.query(
+      `SELECT pg_advisory_xact_lock(
+         hashtext($1::text),
+         hashtext($2::text)
+       )`,
+      [userId, reading_date]
+    );
+
     // Check maximum 4 readings per user per day
-    const dailyCount = await pool.query(
+    const dailyCount = await client.query(
       `SELECT COUNT(*)::int AS count
        FROM readings
        WHERE user_id = $1 AND reading_date = $2`,
@@ -77,6 +107,9 @@ const createReading = async (req, res) => {
     );
 
     if (dailyCount.rows[0].count >= 4) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
       return res.status(409).json({
         success: false,
         message: "Maximum 4 readings are allowed per day.",
@@ -84,20 +117,35 @@ const createReading = async (req, res) => {
     }
 
     // Insert reading
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO readings
        (user_id, reading_date, time_slot, glucose_value)
        VALUES ($1, $2, $3, $4)
-       RETURNING id, reading_date, time_slot, glucose_value, created_at`,
+       RETURNING
+         id,
+         reading_date::text AS reading_date,
+         time_slot,
+         glucose_value,
+         created_at`,
       [userId, reading_date, time_slot, glucose_value]
     );
+
+    // Commit transaction
+    await client.query("COMMIT");
+    transactionStarted = false;
 
     return res.status(201).json({
       success: true,
       message: "Glucose reading added successfully.",
       reading: result.rows[0],
     });
+
   } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(() => {});
+      transactionStarted = false;
+    }
+
     console.error("Create reading error:", error.message);
 
     if (error.code === "23505") {
@@ -118,8 +166,14 @@ const createReading = async (req, res) => {
       success: false,
       message: "Failed to add glucose reading.",
     });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 };
+
 
 
 // GET ALL READINGS FOR THE LOGGED-IN USER
@@ -130,7 +184,7 @@ const getReadings = async (req, res) => {
     const result = await pool.query(
       `SELECT
           id,
-          reading_date,
+          reading_date::text AS reading_date,
           time_slot,
           glucose_value,
           created_at
@@ -157,13 +211,19 @@ const getReadings = async (req, res) => {
 
 
 // UPDATE A GLUCOSE READING
+
+
 const updateReading = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
   try {
     const userId = req.user.id;
     const readingId = Number(req.params.id);
 
     const { reading_date, time_slot, glucose_value } = req.body;
 
+    // 1. Validate reading ID
     if (!Number.isInteger(readingId) || readingId <= 0) {
       return res.status(400).json({
         success: false,
@@ -171,15 +231,21 @@ const updateReading = async (req, res) => {
       });
     }
 
-    if (!reading_date || !time_slot ||
-        glucose_value === undefined || glucose_value === null ||
-        glucose_value === "") {
+    // 2. Validate required fields
+    if (
+      !reading_date ||
+      !time_slot ||
+      glucose_value === undefined ||
+      glucose_value === null ||
+      glucose_value === ""
+    ) {
       return res.status(400).json({
         success: false,
         message: "Reading date, time slot and glucose value are required.",
       });
     }
 
+    // 3. Validate date format
     if (!/^\d{4}-\d{2}-\d{2}$/.test(reading_date)) {
       return res.status(400).json({
         success: false,
@@ -199,6 +265,7 @@ const updateReading = async (req, res) => {
       });
     }
 
+    // 4. Prevent future dates
     const today = new Date().toISOString().slice(0, 10);
 
     if (reading_date > today) {
@@ -208,6 +275,7 @@ const updateReading = async (req, res) => {
       });
     }
 
+    // 5. Validate time slot
     if (!VALID_TIME_SLOTS.includes(time_slot)) {
       return res.status(400).json({
         success: false,
@@ -215,6 +283,7 @@ const updateReading = async (req, res) => {
       });
     }
 
+    // 6. Validate glucose value
     if (
       !Number.isInteger(glucose_value) ||
       glucose_value < 40 ||
@@ -226,22 +295,67 @@ const updateReading = async (req, res) => {
       });
     }
 
-    // Verify reading belongs to logged-in user
-    const existing = await pool.query(
-      "SELECT id FROM readings WHERE id = $1 AND user_id = $2",
+    // 7. Get dedicated PostgreSQL connection
+    client = await pool.connect();
+
+    // 8. Start transaction
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // 9. Lock the destination date for this user
+    await client.query(
+      `SELECT pg_advisory_xact_lock(
+        hashtext($1::text),
+        hashtext($2::text)
+      )`,
+      [userId, reading_date]
+    );
+
+    // 10. Verify reading belongs to logged-in user
+    const existing = await client.query(
+      `SELECT id, reading_date::text AS reading_date
+       FROM readings
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
       [readingId, userId]
     );
 
     if (existing.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
       return res.status(404).json({
         success: false,
         message: "Reading not found.",
       });
     }
 
-    // Check duplicate time slot, excluding current reading
-    const duplicate = await pool.query(
-      `SELECT id FROM readings
+    // 11. Check maximum 4 readings on destination date
+    // Only needed when moving to another date
+    if (existing.rows[0].reading_date !== reading_date) {
+      const dailyCount = await client.query(
+        `SELECT COUNT(*)::int AS count
+         FROM readings
+         WHERE user_id = $1
+         AND reading_date = $2`,
+        [userId, reading_date]
+      );
+
+      if (dailyCount.rows[0].count >= 4) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(409).json({
+          success: false,
+          message: "Maximum 4 readings are allowed per day.",
+        });
+      }
+    }
+
+    // 12. Check duplicate time slot
+    const duplicate = await client.query(
+      `SELECT id
+       FROM readings
        WHERE user_id = $1
        AND reading_date = $2
        AND time_slot = $3
@@ -250,29 +364,49 @@ const updateReading = async (req, res) => {
     );
 
     if (duplicate.rows.length > 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
       return res.status(409).json({
         success: false,
         message: "A reading already exists for this time slot on this date.",
       });
     }
 
-    const result = await pool.query(
+    // 13. Update reading
+    const result = await client.query(
       `UPDATE readings
        SET reading_date = $1,
            time_slot = $2,
            glucose_value = $3,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $4 AND user_id = $5
-       RETURNING id, reading_date, time_slot, glucose_value, created_at, updated_at`,
+       RETURNING
+         id,
+         reading_date::text AS reading_date,
+         time_slot,
+         glucose_value,
+         created_at,
+         updated_at`,
       [reading_date, time_slot, glucose_value, readingId, userId]
     );
+
+    // 14. Commit transaction
+    await client.query("COMMIT");
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
       message: "Glucose reading updated successfully.",
       reading: result.rows[0],
     });
+
   } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK").catch(() => {});
+      transactionStarted = false;
+    }
+
     console.error("Update reading error:", error.message);
 
     if (error.code === "23505") {
@@ -286,8 +420,15 @@ const updateReading = async (req, res) => {
       success: false,
       message: "Failed to update glucose reading.",
     });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 };
+
+
 
 
 // DELETE A GLUCOSE READING
