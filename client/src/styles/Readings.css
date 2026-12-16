@@ -401,3 +401,246 @@
     padding: 21px;
   }
 }
+
+
+/* ================================
+   READING FILTERS
+================================ */
+
+.reading-filters {
+  margin: 24px 0;
+  padding: 22px;
+  background: #faf9fd;
+  border: 1px solid #eeedf3;
+  border-radius: 14px;
+}
+
+.reading-filter-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 18px;
+  color: #7555c9;
+}
+
+.reading-filter-heading h3 {
+  color: #37334f;
+  font-size: 16px;
+  margin: 0;
+}
+
+.reading-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.reading-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reading-filter-group label {
+  color: #5d5972;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reading-filter-group input,
+.reading-filter-group select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e5e2ed;
+  border-radius: 9px;
+  background: #fff;
+  color: #37334f;
+  font-size: 14px;
+  outline: none;
+}
+
+.reading-filter-group input:focus,
+.reading-filter-group select:focus {
+  border-color: #8868d8;
+  box-shadow: 0 0 0 3px rgba(136, 104, 216, 0.1);
+}
+
+.reading-filter-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.apply-filter-button,
+.reset-filter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 17px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.apply-filter-button {
+  border: 1px solid #7958d1;
+  background: #7958d1;
+  color: white;
+}
+
+.apply-filter-button:hover {
+  background: #6847bf;
+}
+
+.reset-filter-button {
+  border: 1px solid #e4e0ed;
+  background: white;
+  color: #625d75;
+}
+
+.reset-filter-button:hover {
+  background: #f2eff9;
+}
+
+.apply-filter-button:disabled,
+.reset-filter-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ================================
+   PAGINATION
+================================ */
+
+.reading-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 4px 4px;
+  margin-top: 8px;
+  border-top: 1px solid #eeeaf5;
+}
+
+.pagination-info {
+  color: #858398;
+  font-size: 13px;
+}
+
+.pagination-info strong {
+  color: #37334f;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pagination-controls label {
+  color: #858398;
+  font-size: 12px;
+}
+
+.pagination-controls select {
+  padding: 8px 10px;
+  border: 1px solid #e5e2ed;
+  border-radius: 8px;
+  background: white;
+  color: #37334f;
+  font-size: 13px;
+}
+
+.pagination-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 11px;
+  border: 1px solid #e5e2ed;
+  border-radius: 8px;
+  background: white;
+  color: #625d75;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pagination-button:hover:not(:disabled) {
+  border-color: #7958d1;
+  color: #7958d1;
+  background: #f8f6fd;
+}
+
+.pagination-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-current {
+  min-width: 42px;
+  text-align: center;
+  color: #37334f;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ================================
+   RESPONSIVE
+================================ */
+
+@media (max-width: 768px) {
+  .reading-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reading-filter-group:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .reading-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination-controls {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .reading-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .reading-filter-group:last-child {
+    grid-column: auto;
+  }
+
+  .reading-filter-actions {
+    flex-direction: column;
+  }
+
+  .apply-filter-button,
+  .reset-filter-button {
+    width: 100%;
+  }
+
+  .pagination-controls {
+    gap: 7px;
+  }
+
+  .pagination-controls label {
+    width: 100%;
+  }
+
+  .pagination-button {
+    padding: 8px;
+  }
+}

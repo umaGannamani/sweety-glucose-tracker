@@ -176,28 +176,141 @@ const createReading = async (req, res) => {
 
 
 
-// GET ALL READINGS FOR THE LOGGED-IN USER
+
+// GET PAGINATED AND FILTERED READINGS FOR THE LOGGED-IN USER
 const getReadings = async (req, res) => {
   try {
     const userId = req.user.id;
 
+    const {
+      page = "1",
+      limit = "10",
+      startDate,
+      endDate,
+      time_slot,
+    } = req.query;
+
+    // Validate pagination
+    const currentPage = Number(page);
+    const pageSize = Number(limit);
+
+    if (
+      !Number.isInteger(currentPage) ||
+      currentPage < 1 ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
+
+    // Validate date filters
+    const isValidDate = (value) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+      }
+
+      const date = new Date(`${value}T00:00:00.000Z`);
+
+      return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+      );
+    };
+
+    if (
+      (startDate && !isValidDate(startDate)) ||
+      (endDate && !isValidDate(endDate))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date filter. Use YYYY-MM-DD format.",
+      });
+    }
+
+    if (startDate && endDate && startDate > endDate) {
+      return res.status(400).json({
+        success: false,
+        message: "Start date cannot be after end date.",
+      });
+    }
+
+    // Validate time slot
+    if (time_slot && !VALID_TIME_SLOTS.includes(time_slot)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid time slot filter.",
+      });
+    }
+
+    // Build secure parameterized filters
+    const conditions = ["user_id = $1"];
+    const values = [userId];
+
+    if (startDate) {
+      values.push(startDate);
+      conditions.push(`reading_date >= $${values.length}`);
+    }
+
+    if (endDate) {
+      values.push(endDate);
+      conditions.push(`reading_date <= $${values.length}`);
+    }
+
+    if (time_slot) {
+      values.push(time_slot);
+      conditions.push(`time_slot = $${values.length}`);
+    }
+
+    const whereClause = conditions.join(" AND ");
+
+    // Get total matching records
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM readings
+       WHERE ${whereClause}`,
+      values
+    );
+
+    const totalRecords = countResult.rows[0].total;
+    const totalPages = Math.ceil(totalRecords / pageSize);
+
+    // Calculate pagination offset
+    const offset = (currentPage - 1) * pageSize;
+
+    // Fetch only the requested page
+    const readingsValues = [...values, pageSize, offset];
+
     const result = await pool.query(
       `SELECT
-          id,
-          reading_date::text AS reading_date,
-          time_slot,
-          glucose_value,
-          created_at
+         id,
+         reading_date::text AS reading_date,
+         time_slot,
+         glucose_value,
+         created_at
        FROM readings
-       WHERE user_id = $1
-       ORDER BY reading_date DESC, created_at DESC`,
-      [userId]
+       WHERE ${whereClause}
+       ORDER BY reading_date DESC, created_at DESC, id DESC
+       LIMIT $${readingsValues.length - 1}
+       OFFSET $${readingsValues.length}`,
+      readingsValues
     );
 
     return res.status(200).json({
       success: true,
-      count: result.rows.length,
+      count: totalRecords,
       readings: result.rows,
+      pagination: {
+        currentPage,
+        pageSize,
+        totalRecords,
+        totalPages,
+        hasNextPage: currentPage < totalPages,
+        hasPreviousPage: currentPage > 1,
+      },
     });
   } catch (error) {
     console.error("Get readings error:", error.message);
@@ -208,6 +321,7 @@ const getReadings = async (req, res) => {
     });
   }
 };
+
 
 
 // UPDATE A GLUCOSE READING

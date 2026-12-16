@@ -9,6 +9,10 @@ import {
   X,
   Save,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  RotateCcw,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -20,6 +24,8 @@ const TIME_SLOTS = [
   "After lunch",
   "After dinner",
 ];
+
+const PAGE_SIZES = [5, 10, 20, 50];
 
 const getToday = () => {
   const now = new Date();
@@ -36,6 +42,12 @@ const initialForm = {
   glucose_value: "",
 };
 
+const initialFilters = {
+  startDate: "",
+  endDate: "",
+  time_slot: "",
+};
+
 const Readings = () => {
   const [readings, setReadings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,52 +59,118 @@ const Readings = () => {
   const [formData, setFormData] = useState(initialForm);
   const [saving, setSaving] = useState(false);
 
-  const fetchReadings = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
-      const response = await api.get("/readings");
-      setReadings(response.data.readings || []);
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to load readings."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Filter state
+  const [filters, setFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
 
-useEffect(() => {
-  let isMounted = true;
-
-  const loadReadings = async () => {
-    try {
-      const response = await api.get("/readings");
-
-      if (isMounted) {
-        setReadings(response.data.readings || []);
+  // Fetch readings with pagination and filters
+  const fetchReadings = useCallback(
+    async (page = currentPage, limit = pageSize, activeFilters = appliedFilters) => {
+      try {
+        setLoading(true);
         setError("");
-      }
-    } catch (err) {
-      if (isMounted) {
+
+        const params = {
+          page,
+          limit,
+          ...(activeFilters.startDate && {
+            startDate: activeFilters.startDate,
+          }),
+          ...(activeFilters.endDate && {
+            endDate: activeFilters.endDate,
+          }),
+          ...(activeFilters.time_slot && {
+            time_slot: activeFilters.time_slot,
+          }),
+        };
+
+        const response = await api.get("/readings", { params });
+
+        let data = response.data;
+
+        // If the last record on the current page was deleted,
+        // move back to the previous page automatically.
+        if (
+          data.readings.length === 0 &&
+          page > 1 &&
+          data.pagination.totalPages > 0
+        ) {
+          const previousPage = Math.min(
+            page - 1,
+            data.pagination.totalPages
+          );
+
+          const previousResponse = await api.get("/readings", {
+            params: {
+              ...params,
+              page: previousPage,
+            },
+          });
+
+          data = previousResponse.data;
+          setCurrentPage(previousPage);
+        }
+
+        setReadings(data.readings || []);
+        setTotalRecords(data.pagination.totalRecords);
+        setTotalPages(data.pagination.totalPages);
+        setCurrentPage(data.pagination.currentPage);
+      } catch (err) {
         setError(
           err.response?.data?.message || "Failed to load readings."
         );
-      }
-    } finally {
-      if (isMounted) {
+      } finally {
         setLoading(false);
       }
-    }
-  };
+    },
+    [currentPage, pageSize, appliedFilters]
+  );
 
-  loadReadings();
+  // Initial loading
+  useEffect(() => {
+    let isMounted = true;
 
-  return () => {
-    isMounted = false;
-  };
-}, []);
+    const loadReadings = async () => {
+      try {
+        const response = await api.get("/readings", {
+          params: {
+            page: 1,
+            limit: 10,
+          },
+        });
+
+        if (isMounted) {
+          setReadings(response.data.readings || []);
+          setTotalRecords(response.data.pagination.totalRecords);
+          setTotalPages(response.data.pagination.totalPages);
+          setCurrentPage(response.data.pagination.currentPage);
+          setError("");
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err.response?.data?.message || "Failed to load readings."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadReadings();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const openAddModal = () => {
     setEditingId(null);
@@ -174,7 +252,7 @@ useEffect(() => {
       setEditingId(null);
       setFormData({ ...initialForm, reading_date: getToday() });
 
-      await fetchReadings();
+      await fetchReadings(currentPage, pageSize, appliedFilters);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -198,12 +276,69 @@ useEffect(() => {
     try {
       await api.delete(`/readings/${readingId}`);
       setSuccess("Reading deleted successfully.");
-      await fetchReadings();
+
+      await fetchReadings(currentPage, pageSize, appliedFilters);
     } catch (err) {
       setError(
         err.response?.data?.message || "Failed to delete reading."
       );
     }
+  };
+
+  // Update filter input values
+  const handleFilterChange = (e) => {
+    const { name, value } = e.target;
+
+    setFilters((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  // Apply filters
+  const handleApplyFilters = () => {
+    if (
+      filters.startDate &&
+      filters.endDate &&
+      filters.startDate > filters.endDate
+    ) {
+      setError("Start date cannot be after end date.");
+      return;
+    }
+
+    setError("");
+    setAppliedFilters({ ...filters });
+    setCurrentPage(1);
+
+    fetchReadings(1, pageSize, filters);
+  };
+
+  // Reset filters
+  const handleResetFilters = () => {
+    setFilters(initialFilters);
+    setAppliedFilters(initialFilters);
+    setCurrentPage(1);
+    setError("");
+
+    fetchReadings(1, pageSize, initialFilters);
+  };
+
+  // Change page size
+  const handlePageSizeChange = (e) => {
+    const newSize = Number(e.target.value);
+
+    setPageSize(newSize);
+    setCurrentPage(1);
+
+    fetchReadings(1, newSize, appliedFilters);
+  };
+
+  // Navigate between pages
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages || loading) return;
+
+    setCurrentPage(newPage);
+    fetchReadings(newPage, pageSize, appliedFilters);
   };
 
   const formatDate = (date) => {
@@ -219,6 +354,11 @@ useEffect(() => {
       year: "numeric",
     });
   };
+
+  const startRecord =
+    totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+
+  const endRecord = Math.min(currentPage * pageSize, totalRecords);
 
   return (
     <div className="readings-page">
@@ -257,13 +397,15 @@ useEffect(() => {
         <div className="summary-icon">
           <ClipboardList size={22} />
         </div>
+
         <div>
           <span>Total recorded readings</span>
-          <strong>{readings.length}</strong>
+          <strong>{totalRecords}</strong>
         </div>
+
         <button
           className="readings-refresh"
-          onClick={fetchReadings}
+          onClick={() => fetchReadings()}
           disabled={loading}
           aria-label="Refresh readings"
         >
@@ -275,75 +417,208 @@ useEffect(() => {
         <div className="readings-table-heading">
           <div>
             <h2>Reading History</h2>
-            <p>Your personal glucose measurement records.</p>
+            <p>Filter and manage your personal glucose records.</p>
           </div>
           <CalendarDays size={22} />
         </div>
 
+        {/* FILTER SECTION */}
+        <div className="reading-filters">
+          <div className="reading-filter-heading">
+            <Filter size={18} />
+            <h3>Filter Readings</h3>
+          </div>
+
+          <div className="reading-filter-grid">
+            <div className="reading-filter-group">
+              <label htmlFor="startDate">From Date</label>
+              <input
+                id="startDate"
+                type="date"
+                name="startDate"
+                value={filters.startDate}
+                max={getToday()}
+                onChange={handleFilterChange}
+              />
+            </div>
+
+            <div className="reading-filter-group">
+              <label htmlFor="endDate">To Date</label>
+              <input
+                id="endDate"
+                type="date"
+                name="endDate"
+                value={filters.endDate}
+                max={getToday()}
+                onChange={handleFilterChange}
+              />
+            </div>
+
+            <div className="reading-filter-group">
+              <label htmlFor="filterTimeSlot">Time Slot</label>
+              <select
+                id="filterTimeSlot"
+                name="time_slot"
+                value={filters.time_slot}
+                onChange={handleFilterChange}
+              >
+                <option value="">All time slots</option>
+                {TIME_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="reading-filter-actions">
+            <button
+              className="apply-filter-button"
+              onClick={handleApplyFilters}
+              disabled={loading}
+            >
+              <Filter size={16} />
+              Apply Filters
+            </button>
+
+            <button
+              className="reset-filter-button"
+              onClick={handleResetFilters}
+              disabled={loading}
+            >
+              <RotateCcw size={16} />
+              Reset
+            </button>
+          </div>
+        </div>
+
+        {/* READING TABLE */}
         {loading ? (
           <div className="readings-empty">Loading readings...</div>
         ) : readings.length === 0 ? (
           <div className="readings-empty">
             <ClipboardList size={36} />
             <h3>No readings available</h3>
-            <p>Add your first glucose reading to get started.</p>
+            <p>
+              {totalRecords === 0 && (
+                <>
+                  No readings match your filters. Try resetting filters or
+                  add a new glucose reading.
+                </>
+              )}
+            </p>
             <button className="add-reading-button" onClick={openAddModal}>
               <Plus size={17} />
               Add Reading
             </button>
           </div>
         ) : (
-          <div className="table-scroll">
-            <table className="readings-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Time Slot</th>
-                  <th>Glucose Value</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {readings.map((reading) => (
-                  <tr key={reading.id}>
-                    <td>{formatDate(reading.reading_date)}</td>
-                    <td>{reading.time_slot}</td>
-                    <td>
-                      <strong className="glucose-value">
-                        {reading.glucose_value}
-                        <small> mg/dL</small>
-                      </strong>
-                    </td>
-                    <td>
-                      <div className="reading-actions">
-                        <button
-                          className="edit-reading"
-                          onClick={() => openEditModal(reading)}
-                          aria-label="Edit reading"
-                          title="Edit reading"
-                        >
-                          <Pencil size={17} />
-                        </button>
-
-                        <button
-                          className="delete-reading"
-                          onClick={() => handleDelete(reading.id)}
-                          aria-label="Delete reading"
-                          title="Delete reading"
-                        >
-                          <Trash2 size={17} />
-                        </button>
-                      </div>
-                    </td>
+          <>
+            <div className="table-scroll">
+              <table className="readings-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Time Slot</th>
+                    <th>Glucose Value</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+
+                <tbody>
+                  {readings.map((reading) => (
+                    <tr key={reading.id}>
+                      <td>{formatDate(reading.reading_date)}</td>
+                      <td>{reading.time_slot}</td>
+                      <td>
+                        <strong className="glucose-value">
+                          {reading.glucose_value}
+                          <small> mg/dL</small>
+                        </strong>
+                      </td>
+                      <td>
+                        <div className="reading-actions">
+                          <button
+                            className="edit-reading"
+                            onClick={() => openEditModal(reading)}
+                            aria-label="Edit reading"
+                            title="Edit reading"
+                          >
+                            <Pencil size={17} />
+                          </button>
+
+                          <button
+                            className="delete-reading"
+                            onClick={() => handleDelete(reading.id)}
+                            aria-label="Delete reading"
+                            title="Delete reading"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* PAGINATION CONTROLS */}
+            <div className="reading-pagination">
+              <div className="pagination-info">
+                <span>
+                  Showing <strong>{startRecord}–{endRecord}</strong> of{" "}
+                  <strong>{totalRecords}</strong> readings
+                </span>
+              </div>
+
+              <div className="pagination-controls">
+                <label htmlFor="pageSize">Rows per page</label>
+
+                <select
+                  id="pageSize"
+                  value={pageSize}
+                  onChange={handlePageSizeChange}
+                  disabled={loading}
+                >
+                  {PAGE_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  className="pagination-button"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage <= 1 || loading}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={18} />
+                  Previous
+                </button>
+
+                <span className="pagination-current">
+                  {currentPage} / {totalPages}
+                </span>
+
+                <button
+                  className="pagination-button"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage >= totalPages || loading}
+                  aria-label="Next page"
+                >
+                  Next
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
+      {/* ADD / EDIT MODAL */}
       {modalOpen && (
         <div
           className="reading-modal-overlay"
