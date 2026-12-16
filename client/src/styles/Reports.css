@@ -345,3 +345,62 @@
     white-space: nowrap;
   }
 }
+
+
+/* PDF report export */
+
+.report-export {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 22px 0;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid #eeeaf5;
+  border-radius: 12px;
+}
+
+.report-export h3 {
+  margin: 0 0 5px;
+  color: #393448;
+  font-size: 16px;
+}
+
+.report-export p {
+  margin: 0;
+  color: #89849a;
+  font-size: 13px;
+}
+
+.download-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #8060df;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.download-pdf-button:hover {
+  background: #6949ca;
+}
+
+@media (max-width: 600px) {
+  .report-export {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .download-pdf-button {
+    width: 100%;
+  }
+}

@@ -243,3 +243,145 @@
     padding: 22px 16px;
   }
 }
+
+
+
+/* Glucose trend filters */
+
+.trend-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.trend-filters button {
+  border: 1px solid #e8e3f2;
+  background: #fff;
+  color: #777187;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.trend-filters button:hover {
+  border-color: #8060df;
+  color: #8060df;
+}
+
+.trend-filters button.active {
+  background: #8060df;
+  border-color: #8060df;
+  color: #fff;
+}
+
+/* Trend date selectors */
+
+.trend-date-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 15px 0 20px;
+}
+
+.trend-date-filters > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.trend-date-filters label {
+  font-size: 13px;
+  color: #777187;
+  font-weight: 600;
+}
+
+.trend-date-filters input {
+  border: 1px solid #e8e3f2;
+  background: #fff;
+  color: #393448;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  outline: none;
+}
+
+.trend-date-filters input:focus {
+  border-color: #8060df;
+  box-shadow: 0 0 0 3px rgba(128, 96, 223, 0.1);
+}
+
+/* Trend chart */
+
+.trend-chart {
+  height: 310px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* Trend summary */
+
+.trend-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.trend-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #f8f6fc;
+  padding: 14px;
+  border-radius: 10px;
+}
+
+.trend-summary span {
+  font-size: 12px;
+  color: #89849a;
+}
+
+.trend-summary strong {
+  font-size: 19px;
+  color: #393448;
+}
+
+.trend-summary small {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .trend-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .trend-chart {
+    height: 260px;
+  }
+
+  .trend-filters {
+    gap: 7px;
+  }
+
+  .trend-filters button {
+    padding: 8px 12px;
+  }
+
+  .custom-date-filters {
+    align-items: stretch;
+  }
+
+  .custom-date-filters > div {
+    width: 100%;
+  }
+
+  .trend-date-filters input {
+    width: 100%;
+  }
+}

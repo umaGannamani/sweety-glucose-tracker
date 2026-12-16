@@ -16,6 +16,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
 } from "recharts";
 
 import api from "../services/api";
@@ -31,13 +32,54 @@ const getToday = () => {
   return `${year}-${month}-${day}`;
 };
 
+const getCurrentMonth = () => getToday().slice(0, 7);
+
+const getPreviousWeekDate = () => {
+  const date = new Date();
+  date.setDate(date.getDate() - 6);
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const formatChartDate = (date) => {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+  });
+};
+
+const formatDate = (date) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
 const Dashboard = () => {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Trend states
+  const [trendType, setTrendType] = useState("weekly");
+  const [trendData, setTrendData] = useState([]);
+  const [trendLoading, setTrendLoading] = useState(true);
+  const [trendError, setTrendError] = useState("");
+
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
+  const [customStartDate, setCustomStartDate] = useState(
+    getPreviousWeekDate()
+  );
+  const [customEndDate, setCustomEndDate] = useState(getToday());
+
   const today = getToday();
 
+  // Fetch today's dashboard report
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
@@ -58,36 +100,117 @@ const Dashboard = () => {
     }
   };
 
+  // Initial dashboard data
   useEffect(() => {
-  let isActive = true;
+    let isActive = true;
 
-  api
-    .get("/reports/daily", {
-      params: { date: today },
-    })
-    .then((response) => {
-      if (isActive) {
-        setReport(response.data);
-      }
-    })
-    .catch((err) => {
-      if (isActive) {
-        setError(
-          err.response?.data?.message ||
-            "Unable to load your glucose readings."
-        );
-      }
-    })
-    .finally(() => {
-      if (isActive) {
-        setLoading(false);
-      }
-    });
+    const loadDashboard = async () => {
+      try {
+        const response = await api.get("/reports/daily", {
+          params: { date: today },
+        });
 
-  return () => {
-    isActive = false;
+        if (isActive) {
+          setReport(response.data);
+          setError("");
+        }
+      } catch (err) {
+        if (isActive) {
+          setError(
+            err.response?.data?.message ||
+              "Unable to load your glucose readings."
+          );
+        }
+      } finally {
+        if (isActive) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      isActive = false;
+    };
+  }, [today]);
+
+  // Fetch glucose trends whenever the selected filter changes
+  useEffect(() => {
+    let isActive = true;
+
+    const loadTrends = async () => {
+      try {
+        setTrendLoading(true);
+        setTrendError("");
+        setTrendData([]);
+
+        let params = { type: trendType };
+
+        if (trendType === "monthly") {
+          if (!selectedMonth) {
+            setTrendError("Please select a month.");
+            return;
+          }
+
+          params.month = selectedMonth;
+        }
+
+        if (trendType === "custom") {
+          if (!customStartDate || !customEndDate) {
+            setTrendError("Please select both dates.");
+            return;
+          }
+
+          if (customStartDate > customEndDate) {
+            setTrendError("Start date cannot be after end date.");
+            return;
+          }
+
+          if (customEndDate > today) {
+            setTrendError("Future dates cannot be selected.");
+            return;
+          }
+
+          params.startDate = customStartDate;
+          params.endDate = customEndDate;
+        }
+
+        const response = await api.get("/reports/trends", { params });
+
+        if (isActive) {
+          setTrendData(response.data.trends || []);
+        }
+      } catch (err) {
+        if (isActive) {
+          setTrendError(
+            err.response?.data?.message ||
+              "Unable to load glucose trends."
+          );
+        }
+      } finally {
+        if (isActive) {
+          setTrendLoading(false);
+        }
+      }
+    };
+
+    loadTrends();
+
+    return () => {
+      isActive = false;
+    };
+  }, [
+    trendType,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
+    today,
+  ]);
+
+  const handleRefresh = () => {
+    fetchDashboardData();
   };
-}, [today]);
 
   const statistics = report?.statistics || {};
 
@@ -122,24 +245,22 @@ const Dashboard = () => {
     },
   ];
 
-  const chartData = (report?.readings || []).map((reading) => ({
-    slot: reading.time_slot,
-    value: Number(reading.glucose_value),
-    shortSlot: {
-      "Morning (fasting)": "Morning",
-      "After breakfast": "Breakfast",
-      "After lunch": "Lunch",
-      "After dinner": "Dinner",
-    }[reading.time_slot] || reading.time_slot,
+
+  // Trend chart data
+  const trendChartData = trendData.map((item) => ({
+    ...item,
+    dateLabel: formatChartDate(item.date),
+    average: Number(item.average),
+    high: Number(item.high),
+    low: Number(item.low),
   }));
 
-  const formatDate = (date) =>
-    new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+  const trendTitle =
+    trendType === "weekly"
+      ? "Weekly Glucose Trends"
+      : trendType === "monthly"
+        ? "Monthly Glucose Trends"
+        : "Custom Glucose Trends";
 
   return (
     <div className="dashboard-home">
@@ -152,7 +273,7 @@ const Dashboard = () => {
 
         <button
           className="refresh-button"
-          onClick={fetchDashboardData}
+          onClick={handleRefresh}
           disabled={loading}
         >
           <RefreshCw size={17} />
@@ -187,9 +308,9 @@ const Dashboard = () => {
 
               <h2>
                 {loading ? "..." : card.value}
-                {!loading && card.title !== "Total Readings" && card.value !== "--" && (
-                  <small> mg/dL</small>
-                )}
+                {!loading &&
+                  card.title !== "Total Readings" &&
+                  card.value !== "--" && <small> mg/dL</small>}
               </h2>
 
               <p>{card.description}</p>
@@ -199,79 +320,222 @@ const Dashboard = () => {
       </section>
 
       <section className="dashboard-panels">
+        {/* Enhanced glucose trends */}
         <div className="dashboard-panel glucose-chart-panel">
           <div className="panel-heading">
             <div>
-              <h2>Glucose Trends</h2>
-              <p>Your glucose readings throughout today</p>
+              <h2>{trendTitle}</h2>
+              <p>Track your average, highest and lowest glucose levels</p>
             </div>
             <Activity size={22} />
           </div>
 
-          {loading ? (
-            <div className="dashboard-empty">Loading chart...</div>
-          ) : chartData.length === 0 ? (
+          {/* Trend filter buttons */}
+          <div className="trend-filters">
+            <button
+              type="button"
+              className={trendType === "weekly" ? "active" : ""}
+              onClick={() => setTrendType("weekly")}
+            >
+              Weekly
+            </button>
+
+            <button
+              type="button"
+              className={trendType === "monthly" ? "active" : ""}
+              onClick={() => setTrendType("monthly")}
+            >
+              Monthly
+            </button>
+
+            <button
+              type="button"
+              className={trendType === "custom" ? "active" : ""}
+              onClick={() => setTrendType("custom")}
+            >
+              Custom
+            </button>
+          </div>
+
+          {/* Month selector */}
+          {trendType === "monthly" && (
+            <div className="trend-date-filters">
+              <label htmlFor="trend-month">Select month</label>
+              <input
+                id="trend-month"
+                type="month"
+                value={selectedMonth}
+                max={getCurrentMonth()}
+                onChange={(event) => setSelectedMonth(event.target.value)}
+              />
+            </div>
+          )}
+
+          {/* Custom date selectors */}
+          {trendType === "custom" && (
+            <div className="trend-date-filters custom-date-filters">
+              <div>
+                <label htmlFor="trend-start-date">From</label>
+                <input
+                  id="trend-start-date"
+                  type="date"
+                  value={customStartDate}
+                  max={today}
+                  onChange={(event) =>
+                    setCustomStartDate(event.target.value)
+                  }
+                />
+              </div>
+
+              <div>
+                <label htmlFor="trend-end-date">To</label>
+                <input
+                  id="trend-end-date"
+                  type="date"
+                  value={customEndDate}
+                  min={customStartDate || undefined}
+                  max={today}
+                  onChange={(event) =>
+                    setCustomEndDate(event.target.value)
+                  }
+                />
+              </div>
+            </div>
+          )}
+
+          {trendError && (
+            <div className="dashboard-error" role="alert">
+              {trendError}
+            </div>
+          )}
+
+          {trendLoading ? (
+            <div className="dashboard-empty">Loading glucose trends...</div>
+          ) : trendError ? null : trendChartData.length === 0 ? (
             <div className="dashboard-empty">
               <Activity size={30} />
-              <h3>No readings yet</h3>
-              <p>Add your first glucose reading to see your chart.</p>
+              <h3>No trend data available</h3>
+              <p>
+                No glucose readings were found for the selected period.
+                Add readings to see your trends here.
+              </p>
             </div>
           ) : (
-            <div className="glucose-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={chartData}
-                  margin={{ top: 15, right: 15, left: 0, bottom: 5 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="#eeeaf5"
-                  />
+            <>
+              <div className="glucose-chart trend-chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={trendChartData}
+                    margin={{ top: 15, right: 15, left: 0, bottom: 5 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="#eeeaf5"
+                    />
 
-                  <XAxis
-                    dataKey="shortSlot"
-                    tick={{ fill: "#89849a", fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
+                    <XAxis
+                      dataKey="dateLabel"
+                      tick={{ fill: "#89849a", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
 
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    tick={{ fill: "#89849a", fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={45}
-                  />
+                    <YAxis
+                      domain={["auto", "auto"]}
+                      tick={{ fill: "#89849a", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={45}
+                    />
 
-                  <Tooltip
-                    formatter={(value) => [`${value} mg/dL`, "Glucose"]}
-                    labelFormatter={(label) => label}
-                    contentStyle={{
-                      borderRadius: "10px",
-                      border: "1px solid #eeeaf5",
-                    }}
-                  />
+                    <Tooltip
+                      formatter={(value, name) => [
+                        `${value} mg/dL`,
+                        name,
+                      ]}
+                      labelFormatter={(label) => `Date: ${label}`}
+                      contentStyle={{
+                        borderRadius: "10px",
+                        border: "1px solid #eeeaf5",
+                      }}
+                    />
 
-                  <Line
-                    type="monotone"
-                    dataKey="value"
-                    stroke="#8060df"
-                    strokeWidth={3}
-                    dot={{
-                      r: 5,
-                      fill: "#8060df",
-                      strokeWidth: 2,
-                      stroke: "#fff",
-                    }}
-                    activeDot={{ r: 7 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+                    <Legend />
+
+                    <Line
+                      type="monotone"
+                      dataKey="average"
+                      name="Average"
+                      stroke="#8060df"
+                      strokeWidth={3}
+                      dot={{ r: 5 }}
+                      activeDot={{ r: 7 }}
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="high"
+                      name="Highest"
+                      stroke="#e36b75"
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={{ r: 3 }}
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="low"
+                      name="Lowest"
+                      stroke="#3998cf"
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={{ r: 3 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="trend-summary">
+                <div>
+                  <span>Days with readings</span>
+                  <strong>{trendData.length}</strong>
+                </div>
+
+                <div>
+                  <span>Total readings</span>
+                  <strong>
+                    {trendData.reduce(
+                      (total, item) => total + Number(item.count),
+                      0
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Overall average</span>
+                  <strong>
+                    {(
+                      trendData.reduce(
+                        (total, item) =>
+                          total +
+                          Number(item.average) * Number(item.count),
+                        0
+                      ) /
+                      trendData.reduce(
+                        (total, item) => total + Number(item.count),
+                        0
+                      )
+                    ).toFixed(1)}{" "}
+                    <small>mg/dL</small>
+                  </strong>
+                </div>
+              </div>
+            </>
           )}
         </div>
 
+        {/* Today's readings */}
         <div className="dashboard-panel readings-panel">
           <div className="panel-heading">
             <div>
